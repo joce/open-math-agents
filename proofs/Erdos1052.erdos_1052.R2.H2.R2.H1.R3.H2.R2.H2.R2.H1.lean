@@ -1,53 +1,56 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H2_R2_H1_R3_H2_R2_H2_R2
-import Mathlib.Data.Nat.Factorization.Basic
 
--- For an odd prime, 1 + p^e is twice an odd number when e is even or p is 1 mod 4.
+/-!
+# Unit two-adic valuation
 
-private theorem factorization_two_of_mod_four {n : ℕ} (h : n % 4 = 2) :
-    n.factorization 2 = 1 := by
-  have hd : n = 2 * (2 * (n / 4) + 1) := by
-    have := Nat.div_add_mod n 4
+If `p` is an odd prime and `e` is even, or `p ≡ 1 mod 4`, then `p ^ e ≡ 1 mod 4`, so
+`1 + p ^ e ≡ 2 mod 4`: even, but not divisible by `4`.  Hence its two-adic valuation
+is exactly `1`.
+-/
+
+theorem OMA.solution :
+    OMA.R_Erdos1052_erdos_1052_R2_H2_R2_H1_R3_H2_R2_H2_R2.H1 := by
+  intro p e hp h2 he
+  -- `p` is odd
+  obtain ⟨m, hm⟩ := hp.odd_of_ne_two h2
+  -- `p ^ 2 ≡ 1 [MOD 4]`
+  have hsq : (p * p) % 4 = 1 := by
+    have hpp : p * p = (2 * m + 1) * (2 * m + 1) := by rw [hm]
+    have hexp : (2 * m + 1) * (2 * m + 1) = 4 * (m * m + m) + 1 := by ring
     omega
-  have hodd : Odd (2 * (n / 4) + 1) := by
-    rw [Nat.odd_iff]
+  have hsqmod : (p * p) ≡ 1 [MOD 4] := hsq
+  -- `p ^ e ≡ 1 [MOD 4]` in both cases
+  have hpe : (p ^ e) % 4 = 1 := by
+    rcases he with hev | hmod1
+    · obtain ⟨k, hk⟩ := hev
+      have hk' : e = k + k := by omega
+      have hpp : p ^ (k + k) = (p * p) ^ k := by rw [mul_pow, ← pow_add]
+      have hmodsq : ((p * p) ^ k) % 4 = 1 := by
+        have h : ((p * p) ^ k) % 4 = (1 ^ k) % 4 := Nat.ModEq.pow k hsqmod
+        simpa using h
+      rw [hk', hpp, hmodsq]
+    · have h1mod : p ≡ 1 [MOD 4] := hmod1
+      have h : (p ^ e) % 4 = (1 ^ e) % 4 := Nat.ModEq.pow e h1mod
+      simpa using h
+  have hnz : 1 + p ^ e ≠ 0 := by omega
+  have hmod4 : (1 + p ^ e) % 4 = 2 := by rw [Nat.add_mod, hpe]
+  -- 2 divides it
+  have hd2 : 2 ∣ 1 + p ^ e := by
+    have key := Nat.div_add_mod (1 + p ^ e) 4
+    rw [hmod4] at key
+    refine ⟨2 * ((1 + p ^ e) / 4) + 1, ?_⟩
     omega
-  have hcop : Nat.Coprime 2 (2 * (n / 4) + 1) := by
-    rw [Nat.prime_two.coprime_iff_not_dvd, ← even_iff_two_dvd]
-    exact Nat.not_even_iff_odd.mpr hodd
-  rw [hd, Nat.factorization_mul_apply_of_coprime hcop, Nat.prime_two.factorization_self]
-  have hzero : (2 * (n / 4) + 1).factorization 2 = 0 := by
-    rw [Nat.factorization_eq_zero_iff]
-    exact Or.inr (Or.inl (by
-      rw [← even_iff_two_dvd]
-      exact Nat.not_even_iff_odd.mpr hodd))
+  -- but 4 does not
+  have hd4 : ¬ (2 : ℕ) ^ 2 ∣ 1 + p ^ e := by
+    intro d4
+    have hmod40 : (1 + p ^ e) % 4 = 0 := Nat.dvd_iff_mod_eq_zero.mp d4
+    omega
+  rw [Nat.factorization_def (n := 1 + p ^ e) (by decide)]
+  have hk2 : (2 : ℕ) ≠ 1 := by decide
+  have h1le : 1 ≤ padicValNat 2 (1 + p ^ e) :=
+    (Nat.pow_dvd_iff_le_padicValNat hk2 hnz).mp (by simpa using hd2)
+  have hlt : padicValNat 2 (1 + p ^ e) < 2 := by
+    by_contra hge
+    have h2le : 2 ≤ padicValNat 2 (1 + p ^ e) := by omega
+    exact hd4 ((Nat.pow_dvd_iff_le_padicValNat hk2 hnz).mpr h2le)
   omega
-
-private theorem odd_sq_mod_four {p : ℕ} (hp : Odd p) : p ^ 2 % 4 = 1 := by
-  obtain ⟨k, rfl⟩ := hp
-  have : (2 * k + 1) ^ 2 = 4 * (k * (k + 1)) + 1 := by ring
-  rw [this, Nat.add_mod, Nat.mul_mod_right]
-
-private theorem even_pow_mod_four {p k : ℕ} (hp : Odd p) : p ^ (k + k) % 4 = 1 := by
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    have hk : k.succ + k.succ = k + k + 2 := by omega
-    rw [hk, pow_add, Nat.mul_mod, ih, show p ^ 2 % 4 = 1 from odd_sq_mod_four hp]
-
-private theorem one_mod_four_pow {p e : ℕ} (h : p % 4 = 1) : p ^ e % 4 = 1 := by
-  induction e with
-  | zero => simp
-  | succ e ih =>
-    rw [pow_succ, Nat.mul_mod, h, ih]
-
-theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R2_H1_R3_H2_R2_H2_R2.H1 := by
-  intro p e hp hne hcase
-  have hodd : Odd p := hp.odd_of_ne_two hne
-  have hpow : p ^ e % 4 = 1 := by
-    rcases hcase with he | hmod
-    · obtain ⟨k, rfl⟩ := he
-      exact even_pow_mod_four hodd
-    · exact one_mod_four_pow hmod
-  apply factorization_two_of_mod_four
-  omega
-
